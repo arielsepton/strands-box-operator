@@ -5,4 +5,5 @@ Please report a vulnerability in private, and not in a public issue. Use GitHub'
 
 Say which version of the operator you use, and how to repeat the problem.
 
-A problem in Box itself belongs to [Strands Box](https://github.com/strands-agents/box).
+For a problem in Box itself, follow the
+[security policy of Strands Box](https://github.com/strands-agents/box/security/policy).

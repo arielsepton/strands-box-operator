@@ -21,8 +21,7 @@ and changes the policy from Fleet when it lets them `patch` it.
 ## Run the demo on your machine
 
 One command runs the operator, the console and [Strands Fleet](https://github.com/boxfleet/fleet) on
-a local kind cluster. You need Docker, kind, kubectl, helm and a clone of Strands Fleet on its
-`box-operator` branch.
+a local kind cluster. You need Docker, kind, kubectl, helm and a clone of Strands Fleet.
 
 ```sh
 FLEET_DIR=../fleet hack/demo.sh   # creates the kind cluster box-operator-demo, builds and installs

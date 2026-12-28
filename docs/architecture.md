@@ -609,7 +609,6 @@ sandbox: that is proven when the pod becomes ready, which needs a real Box start
   plain pod, also in the `sandbox` workload mode.
 - A size limit or a rotation of the box's records file. It grows with each decision.
 - A conversion path from the first design of this operator (group `box.strandsagents.com`).
-- `linux/amd64` is built but not tested.
 - For a `BoxSet`: automatic scale by load, a pool of warm agents, a page in the console, a
   Service for a single Box, and a choice of how many agents change at one time.
 
@@ -621,7 +620,7 @@ sandbox: that is proven when the pod becomes ready, which needs a real Box start
 | Box | `main` at commit `4d7de459c128d26e4f94445b7cf9f8ed9c0af831`, built with Rust 1.98.1 |
 | Agent Sandbox | v1.0.15 |
 | Agent image | `amazonlinux:2023` |
-| Tests | `make test` (unit and controller tests), `make test-e2e` (the acceptance test, once for each workload mode) |
+| Tests | `make test` (unit and controller tests), `make test-e2e` (the acceptance test, once for each workload mode). The acceptance test also runs on `linux/amd64` for each pull request |
 
 The acceptance test: an agent with its own policy reaches two sites. A guard that approves one
 site blocks the other while the agent runs, with no restart. The report names both policies with
