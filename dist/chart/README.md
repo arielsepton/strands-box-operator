@@ -12,6 +12,8 @@ policy that each running box loaded.
   says it loaded, with their digests.
 - **`BoxTest`** runs attack attempts in a copy of one Box, with fake sites and no way out, and
   reports which attempts the policy stopped and by which rule.
+- **`BoxSet`** runs a number of equal agents from one template. With ports, one Service is in
+  front of them.
 - **`box-gateway`** is a web console and an HTTP API to manage the first three.
 
 ## Requirements
