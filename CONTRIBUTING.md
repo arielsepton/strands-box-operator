@@ -47,8 +47,8 @@ The project follows the [Kubebuilder](https://book.kubebuilder.io/) layout:
 
 | Path | Content |
 | --- | --- |
-| `api/v1alpha1` | The `Box`, `BoxPolicy`, `BoxReport` and `BoxTest` types |
-| `internal/controller` | The three reconcilers, the readiness check and the report collector |
+| `api/v1alpha1` | The `Box`, `BoxPolicy`, `BoxReport`, `BoxTest` and `BoxSet` types |
+| `internal/controller` | The four reconcilers, the readiness check and the report collector |
 | `internal/boxconfig` | Composes the policy file and renders `box.toml` |
 | `internal/records` | Reads the control records of a box |
 | `internal/gateway`, `cmd/gateway` | The console and its API |

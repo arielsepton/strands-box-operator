@@ -33,6 +33,8 @@ needs no Box inside.
   their digests.
 - **Attack tests.** A `BoxTest` tries attacks in a copy of one agent, with fake sites and no way out, and says
   which rule stopped each one.
+- **Equal agents behind one address.** A `BoxSet` runs a number of copies of one agent, with one Service in
+  front of them.
 - **A web console.** See each agent and change its policy with forms, using your own Kubernetes token.
 
 ## Quick start
@@ -174,6 +176,40 @@ Delete the guard, and the agent reaches both sites again:
 ```sh
 kubectl delete boxpolicy egress-guard
 ```
+
+## Run equal agents behind one address
+
+A `BoxSet` is to a `Box` what a Deployment is to a pod: you write the agent one time and set the
+number of copies.
+
+```sh
+kubectl apply -f config/samples/strands_v1alpha1_boxpolicy.yaml
+kubectl apply -f config/samples/strands_v1alpha1_boxset.yaml
+kubectl -n agents get boxset web
+kubectl -n agents get boxes
+```
+
+The operator makes the Boxes `web-0`, `web-1` and `web-2`. Each one is a normal Box: it has its own
+report, the guards of the namespace reach it, and it shows in the console.
+
+The template of the sample has a port, so the operator also makes the Service `web`. From another
+pod of the cluster:
+
+```sh
+curl http://web.agents:8080/
+```
+
+- **One caller stays with one agent.** An agent keeps a conversation in memory, so the Service
+  sends each caller address to the same agent.
+- **Scale** with `kubectl -n agents scale boxset web --replicas=5`. The operator removes the
+  agents with the highest index first.
+- **A changed template** reaches one agent at a time. The operator changes the next agent only
+  when each changed agent is ready.
+- **No policy rule covers a caller.** Box relays each connection to the agent. Use a
+  `NetworkPolicy` to decide who can reach the port.
+
+A single `Box` takes the same `ports` field. The operator opens the port on its pod and makes no
+Service for it.
 
 ## The console
 
