@@ -79,6 +79,33 @@ kubectl apply --server-side -f install.yaml
 | `ghcr.io/boxfleet/strands-box-operator:<version>` | The operator and the gateway |
 | `ghcr.io/boxfleet/strands-box-runtime:<version>` | The launcher and the Box helpers that the operator copies into each agent pod |
 
+### Example agents
+
+To see the operator work on a new cluster, add `--set examples.enabled=true` to the Helm command.
+The chart then makes the namespace `box-examples` with five small agents. They need no model key:
+each agent tries two addresses every ten seconds and prints `REACHED` or `BLOCKED`.
+
+| Agent | Policy | What you see |
+| --- | --- | --- |
+| `open` | `example-open` | It reaches each site |
+| `scoped` | `example-scoped` | It reaches `pypi.org` only |
+| `offline` | `example-offline` | It runs commands and reaches no site |
+| `model-caller` | `example-model` | It reaches the Anthropic API only, and sends no key |
+| `guarded` | `example-open` | Its own policy permits each site. The guard `example-guard` of the namespace stops the cloud metadata service |
+
+```sh
+kubectl -n box-examples get boxes
+kubectl -n box-examples logs scoped-0 -c box
+```
+
+Helm makes the agents and their policies after the install, because their kinds do not exist before
+the CRDs do. Each `helm upgrade` makes them again, so a change that you make to an example does not
+stay. To remove the examples, set `examples.enabled=false` and delete their policies:
+
+```sh
+kubectl delete boxpolicy -l box.strandsagents.com/example=true
+```
+
 ### Move from the group `strands.example.com`
 
 Versions before 0.1.0 used the API group `strands.example.com`. The objects of that group do not
