@@ -25,7 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -33,7 +32,15 @@ import (
 	boxv1alpha1 "github.com/strands-agents/box/operator/api/v1alpha1"
 )
 
-const setName = "workers"
+const (
+	setName      = "workers"
+	setNamespace = "agents"
+	firstMember  = "workers-0"
+	secondMember = "workers-1"
+	thirdMember  = "workers-2"
+	otherImage   = "example.com/other:1"
+	servedPort   = "http"
+)
 
 // setFixture is a BoxSet controller on a fake cluster. No Box controller runs, so a test reports
 // each agent ready itself.
@@ -52,8 +59,8 @@ func newSetFixture(t *testing.T, replicas int32, ports ...boxv1alpha1.BoxPort) *
 		t.Fatal(err)
 	}
 	set := &boxv1alpha1.BoxSet{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "agents", Name: setName, UID: "set-uid"},
-		Spec: boxv1alpha1.BoxSetSpec{Replicas: ptr.To(replicas),
+		ObjectMeta: metav1.ObjectMeta{Namespace: setNamespace, Name: setName, UID: "set-uid"},
+		Spec: boxv1alpha1.BoxSetSpec{Replicas: new(replicas),
 			Template: boxv1alpha1.BoxSpec{Image: agentImage, Command: []string{agentCommand}, Ports: ports}},
 	}
 	cluster := fake.NewClientBuilder().WithScheme(scheme).WithObjects(set).
@@ -63,7 +70,7 @@ func newSetFixture(t *testing.T, replicas int32, ports ...boxv1alpha1.BoxPort) *
 
 func (f *setFixture) reconcile() error {
 	_, err := f.reconciler.Reconcile(context.Background(),
-		ctrl.Request{NamespacedName: client.ObjectKey{Namespace: "agents", Name: setName}})
+		ctrl.Request{NamespacedName: client.ObjectKey{Namespace: setNamespace, Name: setName}})
 	return err
 }
 
@@ -77,7 +84,7 @@ func (f *setFixture) mustReconcile() {
 func (f *setFixture) set() *boxv1alpha1.BoxSet {
 	f.t.Helper()
 	set := &boxv1alpha1.BoxSet{}
-	if err := f.Get(context.Background(), client.ObjectKey{Namespace: "agents", Name: setName}, set); err != nil {
+	if err := f.Get(context.Background(), client.ObjectKey{Namespace: setNamespace, Name: setName}, set); err != nil {
 		f.t.Fatal(err)
 	}
 	return set
@@ -97,7 +104,7 @@ func (f *setFixture) change(change func(*boxv1alpha1.BoxSet)) {
 func (f *setFixture) images() map[string]string {
 	f.t.Helper()
 	list := &boxv1alpha1.BoxList{}
-	if err := f.List(context.Background(), list, client.InNamespace("agents")); err != nil {
+	if err := f.List(context.Background(), list, client.InNamespace(setNamespace)); err != nil {
 		f.t.Fatal(err)
 	}
 	images := map[string]string{}
@@ -111,7 +118,7 @@ func (f *setFixture) ready(names ...string) {
 	f.t.Helper()
 	for _, name := range names {
 		box := &boxv1alpha1.Box{}
-		if err := f.Get(context.Background(), client.ObjectKey{Namespace: "agents", Name: name}, box); err != nil {
+		if err := f.Get(context.Background(), client.ObjectKey{Namespace: setNamespace, Name: name}, box); err != nil {
 			f.t.Fatal(err)
 		}
 		box.Status.ObservedGeneration = box.Generation
@@ -139,10 +146,10 @@ func (f *setFixture) wantImages(want map[string]string) {
 func TestBoxSetCreatesAndScales(t *testing.T) {
 	f := newSetFixture(t, 3)
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": agentImage, "workers-1": agentImage, "workers-2": agentImage})
+	f.wantImages(map[string]string{firstMember: agentImage, secondMember: agentImage, thirdMember: agentImage})
 
 	box := &boxv1alpha1.Box{}
-	if err := f.Get(context.Background(), client.ObjectKey{Namespace: "agents", Name: "workers-1"}, box); err != nil {
+	if err := f.Get(context.Background(), client.ObjectKey{Namespace: setNamespace, Name: secondMember}, box); err != nil {
 		t.Fatal(err)
 	}
 	if !metav1.IsControlledBy(box, f.set()) || box.Labels[BoxSetLabel] != setName {
@@ -156,17 +163,17 @@ func TestBoxSetCreatesAndScales(t *testing.T) {
 		t.Error("the set is ready before its agents are")
 	}
 
-	f.ready("workers-0", "workers-1", "workers-2")
+	f.ready(firstMember, secondMember, thirdMember)
 	f.mustReconcile()
 	if status := f.set().Status; status.ReadyReplicas != 3 || !meta.IsStatusConditionTrue(status.Conditions, boxv1alpha1.BoxSetConditionReady) {
 		t.Errorf("status = %+v", status)
 	}
 
-	f.change(func(set *boxv1alpha1.BoxSet) { set.Spec.Replicas = ptr.To(int32(1)) })
+	f.change(func(set *boxv1alpha1.BoxSet) { set.Spec.Replicas = new(int32(1)) })
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": agentImage})
+	f.wantImages(map[string]string{firstMember: agentImage})
 
-	f.change(func(set *boxv1alpha1.BoxSet) { set.Spec.Replicas = ptr.To(int32(0)) })
+	f.change(func(set *boxv1alpha1.BoxSet) { set.Spec.Replicas = new(int32(0)) })
 	f.mustReconcile()
 	f.wantImages(map[string]string{})
 }
@@ -179,47 +186,47 @@ func TestBoxSetChangesOneAgentAtATime(t *testing.T) {
 
 	// No agent is ready yet, but each one has the earlier template, so the first change starts.
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": next, "workers-1": agentImage, "workers-2": agentImage})
+	f.wantImages(map[string]string{firstMember: next, secondMember: agentImage, thirdMember: agentImage})
 
-	f.ready("workers-1", "workers-2")
+	f.ready(secondMember, thirdMember)
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": next, "workers-1": agentImage, "workers-2": agentImage})
+	f.wantImages(map[string]string{firstMember: next, secondMember: agentImage, thirdMember: agentImage})
 
-	f.ready("workers-0")
+	f.ready(firstMember)
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": next, "workers-1": next, "workers-2": agentImage})
+	f.wantImages(map[string]string{firstMember: next, secondMember: next, thirdMember: agentImage})
 	if status := f.set().Status; status.UpdatedReplicas != 2 {
 		t.Errorf("status = %+v", status)
 	}
 
-	f.ready("workers-1")
+	f.ready(secondMember)
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": next, "workers-1": next, "workers-2": next})
+	f.wantImages(map[string]string{firstMember: next, secondMember: next, thirdMember: next})
 }
 
 func TestBoxSetLeavesOtherBoxes(t *testing.T) {
 	f := newSetFixture(t, 1)
 	other := &boxv1alpha1.Box{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "agents", Name: "workers-7", Labels: map[string]string{BoxSetLabel: setName}},
-		Spec:       boxv1alpha1.BoxSpec{Image: "example.com/other:1", Command: []string{agentCommand}},
+		ObjectMeta: metav1.ObjectMeta{Namespace: setNamespace, Name: "workers-7", Labels: map[string]string{BoxSetLabel: setName}},
+		Spec:       boxv1alpha1.BoxSpec{Image: otherImage, Command: []string{agentCommand}},
 	}
 	if err := f.Create(context.Background(), other); err != nil {
 		t.Fatal(err)
 	}
 	f.mustReconcile()
-	f.wantImages(map[string]string{"workers-0": agentImage, "workers-7": "example.com/other:1"})
+	f.wantImages(map[string]string{firstMember: agentImage, "workers-7": otherImage})
 }
 
 func TestBoxSetService(t *testing.T) {
-	f := newSetFixture(t, 2, boxv1alpha1.BoxPort{Name: "http", Port: 8080})
+	f := newSetFixture(t, 2, boxv1alpha1.BoxPort{Name: servedPort, Port: 8080})
 	f.mustReconcile()
 	service := &corev1.Service{}
-	key := client.ObjectKey{Namespace: "agents", Name: setName}
+	key := client.ObjectKey{Namespace: setNamespace, Name: setName}
 	if err := f.Get(context.Background(), key, service); err != nil {
 		t.Fatal(err)
 	}
 	if service.Spec.Selector[BoxSetLabel] != setName || service.Spec.SessionAffinity != corev1.ServiceAffinityClientIP ||
-		len(service.Spec.Ports) != 1 || service.Spec.Ports[0].Port != 8080 || service.Spec.Ports[0].TargetPort.StrVal != "http" ||
+		len(service.Spec.Ports) != 1 || service.Spec.Ports[0].Port != 8080 || service.Spec.Ports[0].TargetPort.StrVal != servedPort ||
 		service.Labels[ManagedByLabel] != ManagedByValue || !metav1.IsControlledBy(service, f.set()) {
 		t.Errorf("service = %+v, labels = %v", service.Spec, service.Labels)
 	}
@@ -232,9 +239,9 @@ func TestBoxSetService(t *testing.T) {
 }
 
 func TestBoxSetKeepsAServiceOfSomeoneElse(t *testing.T) {
-	f := newSetFixture(t, 1, boxv1alpha1.BoxPort{Name: "http", Port: 8080})
+	f := newSetFixture(t, 1, boxv1alpha1.BoxPort{Name: servedPort, Port: 8080})
 	theirs := &corev1.Service{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "agents", Name: setName},
+		ObjectMeta: metav1.ObjectMeta{Namespace: setNamespace, Name: setName},
 		Spec:       corev1.ServiceSpec{Selector: map[string]string{"app": "theirs"}},
 	}
 	if err := f.Create(context.Background(), theirs); err != nil {
@@ -255,20 +262,20 @@ func TestBoxSetKeepsAServiceOfSomeoneElse(t *testing.T) {
 func TestSetLabelOnThePod(t *testing.T) {
 	reconciler := &BoxReconciler{RuntimeImage: testRuntimeImage, AppArmor: &corev1.AppArmorProfile{Type: corev1.AppArmorProfileTypeUnconfined}}
 	box := &boxv1alpha1.Box{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "agents", Name: "workers-0", Labels: map[string]string{BoxSetLabel: setName}},
+		ObjectMeta: metav1.ObjectMeta{Namespace: setNamespace, Name: firstMember, Labels: map[string]string{BoxSetLabel: setName}},
 		Spec: boxv1alpha1.BoxSpec{Image: agentImage, Command: []string{agentCommand},
-			Ports: []boxv1alpha1.BoxPort{{Name: "http", Port: 8080}}},
+			Ports: []boxv1alpha1.BoxPort{{Name: servedPort, Port: 8080}}},
 	}
 	template := reconciler.buildWorkload(box, "hash").template
 	if _, found := template.Labels[BoxSetLabel]; found {
 		t.Error("a Box that no BoxSet made joins the Service of the set")
 	}
 	ports := template.Spec.Containers[0].Ports
-	if len(ports) != 2 || ports[1].Name != "http" || ports[1].ContainerPort != 8080 {
+	if len(ports) != 2 || ports[1].Name != servedPort || ports[1].ContainerPort != 8080 {
 		t.Errorf("ports = %v", ports)
 	}
 
-	box.OwnerReferences = []metav1.OwnerReference{{Kind: "BoxSet", Name: setName, Controller: ptr.To(true)}}
+	box.OwnerReferences = []metav1.OwnerReference{{Kind: "BoxSet", Name: setName, Controller: new(true)}}
 	if got := reconciler.buildWorkload(box, "hash").template.Labels[BoxSetLabel]; got != setName {
 		t.Errorf("set label = %q", got)
 	}

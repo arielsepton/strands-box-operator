@@ -402,7 +402,8 @@ func (r *BoxReconciler) buildWorkload(box *boxv1alpha1.Box, configHash string) w
 	if owner := metav1.GetControllerOf(box); owner != nil && owner.Kind == "BoxSet" && owner.Name == box.Labels[BoxSetLabel] {
 		podLabels[BoxSetLabel] = owner.Name
 	}
-	ports := []corev1.ContainerPort{{Name: boxconfig.LauncherPortName, ContainerPort: boxconfig.LauncherPort}}
+	ports := make([]corev1.ContainerPort, 0, 1+len(spec.Ports))
+	ports = append(ports, corev1.ContainerPort{Name: boxconfig.LauncherPortName, ContainerPort: boxconfig.LauncherPort})
 	for _, port := range spec.Ports {
 		ports = append(ports, corev1.ContainerPort{Name: port.Name, ContainerPort: port.Port})
 	}
