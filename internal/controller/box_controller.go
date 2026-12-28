@@ -75,8 +75,8 @@ type BoxReconciler struct {
 	// WorkloadMode is WorkloadStatefulSet or WorkloadSandbox.
 	WorkloadMode string
 	AppArmor     *corev1.AppArmorProfile
-	// Telemetry is where every Box also sends its records. Nil means nowhere.
-	Telemetry *boxconfig.Telemetry
+	// Telemetry is where every Box also sends its records. Without an address, nowhere.
+	Telemetry boxconfig.TelemetryTargets
 	Fetch     RecordsFetcher
 	Now       func() time.Time
 }
