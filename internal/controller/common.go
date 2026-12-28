@@ -57,6 +57,10 @@ const (
 	ManagedByValue = "box-operator"
 
 	BoxLabel = "box.strandsagents.com/box"
+	// BoxSetLabel names the BoxSet of a Box. The pod of the Box carries it for the Service of the set.
+	BoxSetLabel = "box.strandsagents.com/set"
+	// templateHashAnnotation names the template of the BoxSet that a Box was written from.
+	templateHashAnnotation = "box.strandsagents.com/template-hash"
 
 	// PolicyDigestAnnotation is set on the running pod after each policy change. The kubelet then
 	// syncs the mounted policy file at once and does not wait for its next period.

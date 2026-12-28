@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"slices"
@@ -396,6 +397,16 @@ type workload struct {
 func (r *BoxReconciler) buildWorkload(box *boxv1alpha1.Box, configHash string) workload {
 	spec := &box.Spec
 	labels := managedLabels(map[string]string{BoxLabel: box.Name})
+	podLabels := maps.Clone(labels)
+	// Only an agent that a BoxSet made joins the Service of that set.
+	if owner := metav1.GetControllerOf(box); owner != nil && owner.Kind == "BoxSet" && owner.Name == box.Labels[BoxSetLabel] {
+		podLabels[BoxSetLabel] = owner.Name
+	}
+	ports := make([]corev1.ContainerPort, 0, 1+len(spec.Ports))
+	ports = append(ports, corev1.ContainerPort{Name: boxconfig.LauncherPortName, ContainerPort: boxconfig.LauncherPort})
+	for _, port := range spec.Ports {
+		ports = append(ports, corev1.ContainerPort{Name: port.Name, ContainerPort: port.Port})
+	}
 
 	volumes := []corev1.Volume{
 		{Name: runtimeVolume, VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
@@ -463,7 +474,7 @@ func (r *BoxReconciler) buildWorkload(box *boxv1alpha1.Box, configHash string) w
 				{Name: "HOME", Value: boxconfig.HomeDir},
 				{Name: "PATH", Value: "/usr/local/bin:/usr/bin:/bin"},
 			},
-			Ports:           []corev1.ContainerPort{{Name: "records", ContainerPort: boxconfig.LauncherPort}},
+			Ports:           ports,
 			Resources:       spec.Resources,
 			SecurityContext: sandboxContainerSecurity(r.AppArmor),
 			ReadinessProbe: &corev1.Probe{
@@ -489,7 +500,7 @@ func (r *BoxReconciler) buildWorkload(box *boxv1alpha1.Box, configHash string) w
 	return workload{
 		labels: labels,
 		template: corev1.PodTemplateSpec{
-			ObjectMeta: metav1.ObjectMeta{Labels: labels, Annotations: map[string]string{ConfigHashAnnotation: configHash}},
+			ObjectMeta: metav1.ObjectMeta{Labels: podLabels, Annotations: map[string]string{ConfigHashAnnotation: configHash}},
 			Spec:       pod,
 		},
 		claims:  claims,
