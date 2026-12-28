@@ -90,7 +90,7 @@ function summary(text) {
     }
     const note = (marks.match(/@description\("([^"]*)"\)/) || [])[1];
     if (marks.includes('@id("ui_block_')) hosts.forEach((host) => blocked.add(host));
-    else if (hosts.length && /\bunless\s*\{/.test(body)) hosts.forEach((host) => only.add(host));
+    else if (hosts.length && /\bunless\s*\{/.test(body) && !/\bwhen\s*\{/.test(body)) hosts.forEach((host) => only.add(host));
     else if (note) notes.add(note);
     else otherForbids += 1;
   }
