@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. [Develop](README.md#develop) in the README lists the folders and what GitHub
+Thank you for helping. [Where the code is](#where-the-code-is) lists the folders and what GitHub
 checks. [docs/architecture.md](docs/architecture.md) is the source of truth for the design.
 
 ## Run the checks
@@ -40,3 +40,32 @@ Do not edit these by hand. Change the source, run the command and commit the res
 - Run `make test` and `make lint` first. Run `make test-e2e` too when you change how a Box starts or
   how a policy reaches it. GitHub runs all three on each pull request.
 - Commit the generated files. The "Checks" workflow generates them again and fails on a difference.
+
+## Where the code is
+
+The project follows the [Kubebuilder](https://book.kubebuilder.io/) layout:
+
+| Path | Content |
+| --- | --- |
+| `api/v1alpha1` | The `Box`, `BoxPolicy`, `BoxReport` and `BoxTest` types |
+| `internal/controller` | The three reconcilers, the readiness check and the report collector |
+| `internal/boxconfig` | Composes the policy file and renders `box.toml` |
+| `internal/records` | Reads the control records of a box |
+| `internal/gateway`, `cmd/gateway` | The console and its API |
+| `internal/boxlet`, `cmd/boxlet` | The in-pod helper: install, passwd, and the commands of a test pod |
+| `internal/boxtest` | A test pod: the attempts, the fake sites, the evidence and the result rules |
+| `launcher` | The Rust launcher: starts Box through its library and reloads its policy |
+| `Dockerfile.runtime` | The runtime image: the launcher and the Box helpers from one pinned Box commit |
+| `dist/chart` | The Helm chart |
+| `test/e2e` | The acceptance test |
+| `test/ui` | The tests of the console scripts |
+
+GitHub runs these on each push and pull request:
+
+| Workflow | What it checks |
+| --- | --- |
+| Tests, Lint | Unit and controller tests, the linter |
+| E2E Tests | The acceptance test in both workload modes, with an attack test |
+| Test Chart | The chart installs on a cluster |
+| Checks | Generated files are up to date, the console scripts, known vulnerabilities in the Go code, secrets in the history |
+| Release | A dry run of the release: both images on amd64 and arm64, an image scan, the chart package |
