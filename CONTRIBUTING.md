@@ -16,7 +16,7 @@ You need the Go version in `go.mod` and `make`. The Makefile downloads its Go to
 
 `make test-e2e` uses its own cluster, `box-operator-test-e2e`, and does not touch your kubectl
 context. It deletes the cluster when the test passes. After a failure the cluster stays, so that you
-can look at it, and `make cleanup-test-e2e` deletes it. If Box does not start on your machine, see
+can look at it with `KUBECONFIG=bin/e2e.kubeconfig kubectl ...`, and `make cleanup-test-e2e` deletes it. If Box does not start on your machine, see
 [Requirements](README.md#requirements).
 
 ## Generated files
@@ -48,6 +48,7 @@ The project follows the [Kubebuilder](https://book.kubebuilder.io/) layout:
 | Path | Content |
 | --- | --- |
 | `api/v1alpha1` | The `Box`, `BoxPolicy`, `BoxReport` and `BoxTest` types |
+| `api/v1alpha2` | The stored version of `BoxPolicy` |
 | `internal/controller` | The three reconcilers, the readiness check and the report collector |
 | `internal/boxconfig` | Composes the policy file and renders `box.toml` |
 | `internal/records` | Reads the control records of a box |

@@ -18,21 +18,23 @@
   </p>
 </div>
 
-The operator runs each agent in a [Strands Box](https://github.com/strands-agents/box) and gives it one policy.
-When you change the policy, the agent gets the new rules without a restart. Your agent's image
-needs no Box inside.
+The operator runs each agent in a [Strands Box](https://github.com/strands-agents/box) and gives it one policy
+file, joined from its own policies and the guards of its namespace. When you change a policy, the agent gets
+the new rules without a restart.
 
 <p align="center"><img src="docs/policy-change.gif" width="820" alt="A running agent reaches two sites. A guard is applied, and the agent's next request to example.com is blocked, with no restart."></p>
 
 ## What you get
 
-- **A policy for each agent.** A `BoxPolicy` says which sites the agent may reach and which commands it may run.
+- **Any image as an agent.** A `Box` runs one agent. Its image needs no Box inside.
+- **A policy for each agent.** A `BoxPolicy` says which sites the agent may reach, which commands it may run and
+  which files it may read and write.
 - **Guards for whole namespaces.** A guard is a policy with a `namespaceSelector`. It reaches every agent of
-  those namespaces and can only forbid.
+  those namespaces, except the ones that it leaves out, and can only forbid.
 - **A report from the box itself.** A `BoxReport` names the policies that the running box says it loaded, with
   their digests.
 - **Attack tests.** A `BoxTest` tries attacks in a copy of one agent, with fake sites and no way out, and says
-  which rule stopped each one.
+  which ones the policy stopped, and by which rule.
 - **A web console.** See each agent and change its policy with forms, using your own Kubernetes token.
 
 ## Quick start
@@ -76,7 +78,7 @@ On the validated configuration a guard reached a running agent in less than two 
   the acceptance test passes with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - On a kind cluster, run `hack/kind-user-namespaces.sh <cluster>` after you create it. On a machine with
   DMI files, such as a cloud VM, kind puts file mounts over `/sys` that stop each pod in a user
-  namespace. The demo and the acceptance test run the script themselves.
+  namespace. The [demo](docs/fleet.md#run-the-demo-on-your-machine) and the acceptance test run the script themselves.
 
 ## Install
 
@@ -102,7 +104,7 @@ kubectl apply --server-side -f install.yaml
 
 ### Example agents
 
-To see the operator work on a new cluster, add `--set examples.enabled=true` to the Helm command.
+This needs a version newer than 0.1.5. To see the operator work on a new cluster, add `--set examples.enabled=true` to the Helm command.
 The chart then makes the namespace `box-examples` with five small agents. They need no model key:
 each agent tries two addresses every ten seconds and prints `REACHED` or `BLOCKED`.
 
@@ -136,7 +138,11 @@ kubectl delete boxpolicy -l box.strandsagents.com/example=true
 
 ## Try it
 
+The examples are in this repository:
+
 ```sh
+git clone https://github.com/boxfleet/strands-box-operator
+cd strands-box-operator
 kubectl apply -f config/samples/strands_v1alpha1_boxpolicy.yaml
 kubectl apply -f config/samples/strands_v1alpha1_box.yaml
 kubectl -n agents get box agent-a
@@ -204,17 +210,13 @@ In the console you can, with forms and clicks:
 
 YAML stays for the fields that the forms do not show.
 
-## Develop
-
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to run the checks, where the code is and what a pull request needs.
-
-## Projects that work together
+## Related projects
 
 | Project | What it does |
 | --- | --- |
 | **Strands Box Operator** (this one) | Runs each agent in a Strands Box on Kubernetes and changes its policy while it runs. |
 | [Strands Fleet](https://github.com/boxfleet/fleet) | Shows live what each agent calls and what its policy denies. |
-| [Box Sensor](https://github.com/boxfleet/sensor) | Sees each connection of a box in the kernel, also one that goes around Box. |
+| [Box Sensor](https://github.com/boxfleet/sensor) | Sees each TCP connection of a box in the kernel, also one that goes around Box. |
 | [boxtester](https://github.com/boxtester-dev/boxtester) | Tests your sandbox settings on your machine and in CI. |
 
 ## License
