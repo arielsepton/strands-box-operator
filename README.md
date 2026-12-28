@@ -249,6 +249,8 @@ and changes the policy from Fleet when it lets them `patch` it.
 
 ## Develop
 
+[CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs.
+
 ```sh
 make test        # unit tests and controller tests against a local API server
 make test-e2e    # builds both images, creates a Kind cluster and runs the acceptance test
