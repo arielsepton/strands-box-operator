@@ -34,6 +34,9 @@ On the validated configuration a guard reached a running agent in less than two 
 - Agent images with glibc 2.34 or newer.
 - Optional: [Agent Sandbox](https://github.com/kubernetes-sigs/agent-sandbox) v1.0.15 or newer, to
   run each Box in a `Sandbox` in place of a StatefulSet.
+- Nodes that let a pod make a user namespace. Ubuntu 23.10 and newer confine one that an unprivileged
+  process makes, and Box then stops with `denying setgroups: Permission denied`. On such a machine
+  the acceptance test passes with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - On a kind cluster, run `hack/kind-user-namespaces.sh <cluster>` after you create it. On a machine with
   DMI files, such as a cloud VM, kind puts file mounts over `/sys` that stop each pod in a user
   namespace. The demo and the acceptance test run the script themselves.
