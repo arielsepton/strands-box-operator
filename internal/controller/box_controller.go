@@ -98,12 +98,16 @@ type policyFile struct {
 	digest string
 	// missing names the policies that the Box references and that do not exist.
 	missing []string
+	// generations has the generation of each part's BoxPolicy, for the report.
+	generations map[string]int64
 }
 
 func (f policyFile) loaded() []boxv1alpha1.LoadedPolicy {
 	out := make([]boxv1alpha1.LoadedPolicy, 0, len(f.parts))
 	for _, part := range f.parts {
-		out = append(out, boxv1alpha1.LoadedPolicy{Name: part.Name, Digest: boxconfig.Digest(part.Text)})
+		out = append(out, boxv1alpha1.LoadedPolicy{
+			Name: part.Name, Digest: boxconfig.Digest(part.Text), Generation: f.generations[part.Name],
+		})
 	}
 	return out
 }
@@ -235,7 +239,7 @@ func (r *BoxReconciler) policyFor(ctx context.Context, box *boxv1alpha1.Box) (po
 	if err := r.List(ctx, all); err != nil {
 		return policyFile{}, err
 	}
-	var file policyFile
+	file := policyFile{generations: map[string]int64{}}
 	existing := make(map[string]*boxv1alpha2.BoxPolicy, len(all.Items))
 	for i := range all.Items {
 		if all.Items[i].DeletionTimestamp == nil {
@@ -247,6 +251,7 @@ func (r *BoxReconciler) policyFor(ctx context.Context, box *boxv1alpha1.Box) (po
 		own[name] = true
 		if policy, ok := existing[name]; ok {
 			file.parts = append(file.parts, boxconfig.PolicyPart{Name: name, Text: policy.Spec.Policy})
+			file.generations[name] = policy.Generation
 		} else {
 			file.missing = append(file.missing, name)
 		}
@@ -254,6 +259,7 @@ func (r *BoxReconciler) policyFor(ctx context.Context, box *boxv1alpha1.Box) (po
 	for _, guard := range guards(all.Items, box) {
 		if !own[guard.Name] {
 			file.parts = append(file.parts, boxconfig.PolicyPart{Name: guard.Name, Text: guard.Spec.Policy})
+			file.generations[guard.Name] = guard.Generation
 		}
 	}
 	file.text = boxconfig.Compose(file.parts)

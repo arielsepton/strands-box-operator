@@ -97,6 +97,20 @@ spec:
   does not exist. An empty selector selects every namespace.
 - A guard can only forbid. The operator leaves out a guard that holds a `permit` rule and says so
   in its status: `Accepted=False`, reason `GuardPermits`.
+- The status of a policy says how far it reached the agents that get it:
+
+  ```yaml
+  status:
+    observedGeneration: 3
+    boxes: 5                         # the agents that get the policy: they name it, or the guard reaches them
+    loaded: 4                        # of those, the agents whose box loaded this generation
+    notLoaded:                       # the others, the first 20 by namespace and name
+      - {namespace: support, name: iris}
+  ```
+
+  `kubectl get boxpolicies` shows the two counts. The operator counts an agent as loaded when its
+  `BoxReport` names the policy with the generation of the policy now. It leaves out a suspended
+  agent and an agent that goes away.
 - The operator matches a selector on the `kubernetes.io/metadata.name` label only, which every
   namespace has. A selector on another label gets `Accepted=False`, reason `BadSelector`, and the
   guard is not used. The operator therefore needs no read access to namespaces.
@@ -112,8 +126,8 @@ spec:
   box: {namespace: agents, name: agent-a}
   loadedDigest: sha256:...           # the whole policy file, as the box recorded it
   policies:                          # SHA-256 of spec.policy of each part of that file
-    - {name: agent-web, digest: sha256:...}
-    - {name: egress-guard, digest: sha256:...}
+    - {name: agent-web, digest: sha256:..., generation: 3}
+    - {name: egress-guard, digest: sha256:..., generation: 1}
   observedAt: "2026-12-27T09:47:18Z"
   checked: [contain-egress-off, log-only, backend-reroute]
   unsafe: []
@@ -256,7 +270,8 @@ the control records of the last run: `policy_installed` carries the digest of th
 and `policy_refused` carries Box's reason.
 
 - `loadedDigest` is the digest from the box's record.
-- `policies` names the parts of the file. The operator fills it only when the recorded digest is
+- `policies` names the parts of the file, each with the generation of its policy when the
+  operator made the file. The operator fills it only when the recorded digest is
   the digest of the file it composed from those parts. When the box still runs an older file, the
   report keeps the older list. When the operator cannot tell, the list is empty.
 - `unsafe` names each checked setting that is not safe. The operator writes `box.toml` itself with
@@ -389,7 +404,7 @@ attack copy of Strands Fleet. Fleet keeps the list of attacks and sends the atte
 | Controller | Watches | Writes |
 | --- | --- | --- |
 | Box | `Box`, its ConfigMap and workload, the pods with its label, every `BoxPolicy` spec change | ConfigMap, StatefulSet or Sandbox, one pod annotation, `Box` status, `BoxReport` |
-| BoxPolicy | `BoxPolicy` | `BoxPolicy` status only |
+| BoxPolicy | `BoxPolicy`, every `Box` spec change, the policy list of every `BoxReport` | `BoxPolicy` status only |
 | BoxTest | `BoxTest`, the pods it owns | Two pods, two ConfigMaps, one `NetworkPolicy`, `BoxTest` status; deletes a finished `BoxTest` |
 
 The ConfigMap and the workload carry an owner reference to the Box. The objects of a test carry
