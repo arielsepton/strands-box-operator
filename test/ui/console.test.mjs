@@ -192,6 +192,17 @@ test("a forbid of every site but a list stops the other sites", () => {
   assert.deepEqual(items.filter((item) => item.stoppedBy).map((item) => item.what), ["example.com"]);
 });
 
+test("any site under a forbid of every site but a list is only that list", () => {
+  const only = '@id("only")\nforbid (principal, action == Box::Action::"net:connect", resource)\nunless { context.input.host == "pypi.org" };';
+  const open = 'permit (principal, action == Box::Action::"net:connect", resource);';
+  const { items } = plain(page("effectiveRules")([{ name: "p", guard: false, text: open }, { name: "g", guard: true, text: only }]));
+  const allowed = items.filter((item) => item.effect === "allow").map((item) => [item.what, item.stoppedBy]);
+  assert.equal(allowed.length, 2);
+  assert.equal(allowed[0][1], "g");
+  assert.deepEqual(allowed[1], ["pypi.org", undefined]);
+  assert.deepEqual(plain(page("countsOf")(items)), { anySite: false, sites: 1, anyCommand: false, forbidden: 1 });
+});
+
 const agent = (status, spec) => ({ metadata: { namespace: "research", name: "atlas" }, spec: { policyRef: { name: "fleet" }, ...spec }, status });
 const loaded = { phase: "Running", conditions: [{ type: "PolicyLoaded", status: "True", reason: "Loaded" }] };
 const report = (spec) => ({
