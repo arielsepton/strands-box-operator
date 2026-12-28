@@ -114,8 +114,9 @@ func (r *BoxPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			return policiesNamed(names)
 		}), ctrlbuilder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&boxv1alpha1.BoxReport{}, handler.EnqueueRequestsFromMapFunc(func(_ context.Context, report client.Object) []reconcile.Request {
-			var names []string
-			for _, part := range report.(*boxv1alpha1.BoxReport).Spec.Policies {
+			parts := report.(*boxv1alpha1.BoxReport).Spec.Policies
+			names := make([]string, 0, len(parts))
+			for _, part := range parts {
 				names = append(names, part.Name)
 			}
 			return policiesNamed(names)
