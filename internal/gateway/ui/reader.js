@@ -98,12 +98,25 @@ function effectiveRules(parts) {
     for (const item of read.items) items.push({ ...item, source: part.name, guard: part.guard });
   }
   const forbids = items.filter((item) => item.effect === "forbid" && item.group === "net");
+  const stopOf = (host) => forbids.find((forbid) => stops(forbid, host));
+  const wall = forbids.find((forbid) => forbid.only);
+  const left = [];
   for (const item of items) {
-    if (item.effect !== "allow" || item.group !== "net" || item.any || item.transport) continue;
-    const stop = forbids.find((forbid) => stops(forbid, item.what));
-    if (stop) item.stoppedBy = stop.source;
+    if (item.effect !== "allow" || item.group !== "net") continue;
+    if (!item.any && !item.transport) {
+      const stop = stopOf(item.what);
+      if (stop) item.stoppedBy = stop.source;
+    } else if (wall) {
+      // "Any site" under a forbid of every site but a list is only the sites of that list.
+      item.stoppedBy = wall.source;
+      for (const host of wall.only) {
+        const named = (kept) => kept.group === "net" && kept.effect === "allow" && kept.what === host;
+        if (items.some(named) || left.some(named)) continue;
+        left.push({ group: "net", effect: "allow", what: host, source: item.source, guard: item.guard, stoppedBy: stopOf(host)?.source });
+      }
+    }
   }
-  return { items, unread };
+  return { items: items.concat(left), unread };
 }
 
 // countsOf sums the items for the one-line summary of a card.
