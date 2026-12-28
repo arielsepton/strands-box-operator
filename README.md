@@ -27,8 +27,8 @@ the new rules without a restart.
 ## What you get
 
 - **Any image as an agent.** A `Box` runs one agent. Its image needs no Box inside.
-- **A policy for each agent.** A `BoxPolicy` says which sites the agent may reach, which commands it may run and
-  which files it may read and write.
+- **A policy for each agent.** A `BoxPolicy` says which sites the agent may reach, and what it may run, read and
+  write through the shell of Box. The `filesystem` field of the `Box` says which paths its own programs can use.
 - **Guards for whole namespaces.** A guard is a policy with a `namespaceSelector`. It reaches every agent of
   those namespaces, except the ones that it leaves out, and can only forbid.
 - **A report from the box itself.** A `BoxReport` names the policies that the running box says it loaded, with

@@ -14,7 +14,7 @@
 <text x="356" y="170" font-size="13.5" fill="#59636e">for each agent</text>
 <rect x="612" y="66" width="244" height="82" rx="8" fill="#ffffff" stroke="#3b6fe0" stroke-width="1.5"/>
 <text x="628" y="94" font-size="16" font-weight="600" fill="#1f2328">Strands Box</text>
-<text x="628" y="116" font-size="13.5" fill="#59636e">Checks each action of the agent</text>
+<text x="628" y="116" font-size="13.5" fill="#59636e">Checks each request of the agent</text>
 <text x="628" y="135" font-size="13.5" fill="#59636e">and reloads without a restart</text>
 <rect x="612" y="190" width="244" height="54" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
 <text x="628" y="218" font-size="16" font-weight="600" fill="#1f2328">Your agent</text>
@@ -27,4 +27,4 @@
 <path d="M340 158H290V219H246" fill="none" stroke="#59636e" stroke-width="1.75" marker-end="url(#a)"/>
 <text x="300" y="232" font-size="13" text-anchor="start" fill="#59636e">writes</text>
 <path d="M734 190V154" fill="none" stroke="#59636e" stroke-width="1.75" marker-end="url(#a)"/>
-<text x="744" y="176" font-size="13" text-anchor="start" fill="#59636e">actions</text></svg>
+<text x="744" y="176" font-size="13" text-anchor="start" fill="#59636e">requests</text></svg>
