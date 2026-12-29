@@ -147,7 +147,7 @@ git clone https://github.com/boxfleet/strands-box-operator
 cd strands-box-operator
 kubectl apply -f config/samples/strands_v1alpha1_boxpolicy.yaml
 kubectl apply -f config/samples/strands_v1alpha1_box.yaml
-kubectl -n agents get box agent-a
+kubectl -n agents wait box agent-a --for=condition=Ready --timeout=5m
 kubectl -n agents logs agent-a-0 -c box -f
 ```
 
