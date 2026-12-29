@@ -58,6 +58,7 @@ The project follows the [Kubebuilder](https://book.kubebuilder.io/) layout:
 | `launcher` | The Rust launcher: starts Box through its library and reloads its policy |
 | `Dockerfile.runtime` | The runtime image: the launcher and the Box helpers from one pinned Box commit |
 | `dist/chart` | The Helm chart |
+| `site` | The website. It repeats the features and the quick start of the README, so change both |
 | `test/e2e` | The acceptance test |
 | `test/ui` | The tests of the console scripts |
 
@@ -70,3 +71,5 @@ GitHub runs these on each push and pull request:
 | Test Chart | The chart installs on a cluster |
 | Checks | Generated files are up to date, the console scripts, known vulnerabilities in the Go code, secrets in the history |
 | Release | A dry run of the release: both images on amd64 and arm64, an image scan, the chart package |
+
+The Website workflow publishes `site` when a change reaches `main`.

@@ -18,20 +18,6 @@
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="The logo of Strands Box Operator, with the line: Run AI agents on Kubernetes in a sandbox, and change what they may do while they run.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareSourceCode",
-  "name": "Strands Box Operator",
-  "alternateName": ["strands-box-operator", "box-operator"],
-  "description": "A Kubernetes operator that runs each AI agent in a Strands Box sandbox and changes its policy while the agent runs.",
-  "url": "https://boxfleet.github.io/strands-box-operator/",
-  "codeRepository": "https://github.com/boxfleet/strands-box-operator",
-  "programmingLanguage": "Go",
-  "runtimePlatform": "Kubernetes",
-  "license": "https://www.apache.org/licenses/LICENSE-2.0"
-}
-</script>
 <link rel="preload" href="archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url(archivo-latin-standard-normal.woff2) format("woff2")}
@@ -49,7 +35,7 @@ h2{font-size:clamp(28px,3.4vw,40px)}
 h3{font-size:20px;line-height:1.3;margin:0 0 6px}
 p{margin:0 0 16px;max-width:66ch}
 a{color:var(--link);text-underline-offset:3px}
-:focus-visible{outline:3px solid var(--mint);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:4px}
 code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;font-variant-ligatures:none}
 code{font-size:.9em;overflow-wrap:anywhere}
 pre{margin:0;padding:18px 20px;background:var(--code);color:#e8edf7;border-radius:10px;font-size:14px;line-height:1.65;overflow-x:auto}
@@ -136,7 +122,7 @@ footer p{margin:0}footer a{color:#fff}
   </div>
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="policy-change-still.webp">
-    <img src="policy-change.gif" width="1200" height="628" alt="A running agent reaches two sites. A guard is applied, and the agent's next request to example.com is blocked, with no restart.">
+    <img src="policy-change-dark.gif" width="1200" height="628" alt="A running agent reaches two sites. You add a guard, and the agent's next request to example.com is blocked, with 0 restarts. You delete the guard, and the next request gets through again.">
   </picture>
 </div></div>
 
@@ -155,7 +141,7 @@ footer p{margin:0}footer a{color:#fff}
 
 <section id="how-it-works"><div class="in">
   <h2>How a new policy reaches a running agent</h2>
-  <p>On the validated configuration, a guard reached a running agent in less than two seconds.</p>
+  <p>On the <a href="https://github.com/boxfleet/strands-box-operator/blob/main/docs/architecture.md#validated-configuration">validated configuration</a>, a guard reached a running agent in less than two seconds.</p>
   <div class="flow" tabindex="0" role="group" aria-label="Diagram"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="how-it-works-dark.svg">
     <img src="how-it-works-light.svg" width="900" height="284" loading="lazy" alt="The operator joins the policies into one file for each agent, Strands Box loads it without a restart, and the operator reports what the box loaded.">
@@ -200,6 +186,7 @@ footer p{margin:0}footer a{color:#fff}
 cd strands-box-operator
 kubectl apply -f config/samples/strands_v1alpha1_boxpolicy.yaml
 kubectl apply -f config/samples/strands_v1alpha1_box.yaml
+kubectl -n agents wait box agent-a --for=condition=Ready --timeout=5m
 kubectl -n agents logs agent-a-0 -c box -f</code></pre></div>
       <pre><code>SITE example.com <span class="ok">REACHED</span>
 SITE pypi.org <span class="ok">REACHED</span></code></pre>
