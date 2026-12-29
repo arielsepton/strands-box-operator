@@ -259,4 +259,4 @@ YAML stays for the fields that the forms do not show.
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-This project is not part of Strands Box and has no link to its maintainers.
+This project is not part of Strands Box.
