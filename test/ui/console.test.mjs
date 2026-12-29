@@ -264,3 +264,20 @@ test("a forbid of one method of a site does not stop the site", () => {
   assert.deepEqual(items.filter((item) => item.stoppedBy), []);
   assert.deepEqual(whats(items, "net", "forbid"), ["Agents do not publish packages."]);
 });
+
+test("the replicas of an agent are the boxes that its set controls, in the order of their numbers", () => {
+  const replica = (name, owner, controller = true) => ({
+    metadata: { namespace: "team", name, ownerReferences: owner && [{ kind: "BoxSet", name: owner, controller }] },
+  });
+  const set = { metadata: { namespace: "team", name: "web" }, spec: { replicas: 11, template: {} } };
+  page("state").sets = [set, { metadata: { namespace: "other", name: "web" }, spec: { template: {} } }];
+  page("state").boxes = [replica("web-10", "web"), replica("web-2", "web"), replica("web-0", "web"),
+    replica("web-9", null), replica("web-8", "web", false), replica("api-0", "api")];
+  assert.deepEqual(plain(page("replicasOf")(set)).map((item) => item.metadata.name), ["web-0", "web-2", "web-10"]);
+  assert.equal(page("setOf")(page("state").boxes[3]), undefined);
+  assert.equal(page("setKey")(set), "team/web/replicas");
+  assert.equal(page("wanted")(set), 11);
+  assert.equal(page("wanted")(page("state").sets[1]), 1);
+  page("state").sets = [];
+  page("state").boxes = [];
+});

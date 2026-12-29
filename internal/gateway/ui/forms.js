@@ -242,9 +242,26 @@ function newBox() {
   const memoryRequest = el("input", { value: "128Mi" });
   const memory = el("input", { value: "512Mi" });
   const keep = el("input", { type: "checkbox" });
+  const replicasHint = el("small", { class: "hint" });
+  const port = el("input", { type: "number", min: "1", max: "65535", placeholder: "8080" });
+  const portField = field("Port (optional)", port, "With a port, the replicas get one address, and a caller stays with the same replica.");
+  const replicas = el("input", { type: "number", min: "1", max: String(MAX_REPLICAS), value: "1", required: "" });
+  const count = () => Math.floor(Number(replicas.value)) || 1;
+  const showReplicas = () => {
+    const label = name.value.trim() || "my-agent";
+    replicasHint.textContent = count() > 1
+      ? `The agent runs as ${count()} equal replicas: ${label}-0 \u2026 ${label}-${count() - 1}. You can change the number later.`
+      : "The agent runs one time. With 2 or more, it runs as equal replicas. A single agent cannot get replicas later.";
+    portField.hidden = count() < 2;
+  };
+  replicas.addEventListener("input", showReplicas);
+  name.addEventListener("input", showReplicas);
+  showReplicas();
   openForm("New agent", [
     field("Name", name),
     field("Namespace", namespace, "Where the agent runs. The guards of this namespace apply to it."),
+    el("label", { class: "field" }, el("span", {}, "Replicas"), replicas, replicasHint),
+    portField,
     field("Image", image, "The agent's own image. It needs glibc 2.34 or newer, and no Box binary."),
     field("Policies", policy, "What the agent may do. Select one or more. Without a policy, the agent may do nothing."),
     field("Script", script, "The agent's program. It runs with /usr/bin/bash."),
@@ -270,8 +287,21 @@ function newBox() {
     if (memory.value.trim()) resources.limits = { memory: memory.value.trim() };
     if (Object.keys(resources).length) spec.resources = resources;
     const target = namespace.value.trim();
-    return api("POST", "/namespaces/" + encodeURIComponent(target) + "/boxes", JSON.stringify({
-      apiVersion: API_VERSION, kind: "Box", metadata: { name: name.value.trim() }, spec,
+    const metadata = { name: name.value.trim() };
+    if (count() < 2) {
+      return api("POST", "/namespaces/" + encodeURIComponent(target) + "/boxes", JSON.stringify({
+        apiVersion: API_VERSION, kind: "Box", metadata, spec,
+      }));
+    }
+    if (metadata.name.length > 47) throw new Error("With replicas, the name can have 47 characters at most.");
+    const taken = state.boxes.find((box) => box.metadata.namespace === target && !ownerOf(box)
+      && new RegExp("^" + metadata.name + "-\\d+$").test(box.metadata.name));
+    if (taken) {
+      throw new Error(`An agent with the name ${taken.metadata.name} exists in this namespace, and the replicas of ${metadata.name} need that name. Use another name, or delete that agent.`);
+    }
+    if (port.value.trim()) spec.ports = [{ name: "main", port: Number(port.value) }];
+    return api("POST", "/namespaces/" + encodeURIComponent(target) + "/sets", JSON.stringify({
+      apiVersion: API_VERSION, kind: "BoxSet", metadata, spec: { replicas: count(), template: spec },
     }));
   }, "boxes");
 }
