@@ -394,3 +394,12 @@ a { color: var(--foreground); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.card .head .tag { font-size: 12px; font-weight: 500; padding: 1px 7px; border: 1px solid var(--input); border-radius: 6px; color: var(--muted-foreground); }
+.squares { display: flex; flex-wrap: wrap; gap: 5px; }
+.squares i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-style: normal; font-size: 11px; font-weight: 700; background: rgb(94 207 159 / .18); color: var(--good); }
+.squares i.warn { background: rgb(251 179 21 / .18); color: var(--wait); }
+.squares i.bad { background: rgb(255 111 91 / .18); color: var(--stop); }
+.squares i.idle { background: var(--muted); color: var(--muted-foreground); }
+.stepper { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.stepper b { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }

@@ -17,6 +17,8 @@ const state = {
   subtab: "logs",
   output: { key: "", text: "" },
   boxes: [],
+  sets: [],
+  replicas: { key: "", value: 0 },
   policies: [],
   reports: [],
   namespaces: [],
@@ -73,7 +75,8 @@ spec:
 `,
 };
 
-const KINDS = { boxes: "agent", policies: "policy" };
+const KINDS = { boxes: "agent", sets: "agent", policies: "policy" };
+const MAX_REPLICAS = 20;
 
 const UNSAFE = {
   "log-only": "Log-only mode: the agent records a denial but does not stop it.",
@@ -119,6 +122,14 @@ async function api(method, path, body, contentType) {
 const scoped = (path) => "/namespaces/" + encodeURIComponent(state.namespace) + path;
 const boxKey = (box) => box.metadata.namespace + "/" + box.metadata.name;
 const boxPath = (box) => "/namespaces/" + encodeURIComponent(box.metadata.namespace) + "/boxes/" + encodeURIComponent(box.metadata.name);
+// An agent with replicas is a BoxSet. A box name has no "/", so this key cannot be the key of a box.
+const setKey = (set) => boxKey(set) + "/replicas";
+const setPath = (set) => "/namespaces/" + encodeURIComponent(set.metadata.namespace) + "/sets/" + encodeURIComponent(set.metadata.name);
+const ownerOf = (box) => (box.metadata.ownerReferences || []).find((owner) => owner.kind === "BoxSet" && owner.controller);
+const setOf = (box) => ownerOf(box) && state.sets.find((set) => set.metadata.namespace === box.metadata.namespace && set.metadata.name === ownerOf(box).name);
+const replicasOf = (set) => state.boxes.filter((box) => setOf(box) === set)
+  .sort((a, b) => a.metadata.name.localeCompare(b.metadata.name, undefined, { numeric: true }));
+const wanted = (set) => (set.spec.replicas === undefined ? 1 : set.spec.replicas);
 
 function pathOf(kind, name) {
   const item = name ? "/" + encodeURIComponent(name) : "";
@@ -302,7 +313,8 @@ function go(tab, item) {
 function openSaved(saved) {
   dropDraft();
   const meta = saved.metadata;
-  go(meta.namespace ? "agents" : "rules", meta.namespace ? meta.namespace + "/" + meta.name : meta.name);
+  const item = saved.spec && saved.spec.template ? setKey(saved) : meta.namespace + "/" + meta.name;
+  go(meta.namespace ? "agents" : "rules", meta.namespace ? item : meta.name);
 }
 
 function setNamespace(value) {
@@ -327,7 +339,10 @@ async function refresh() {
     }
   }
   const [policies, reports] = await Promise.all(["/policies", "/reports"].map((path) => list(path).catch((error) => error)));
+  // A token or an operator without sets shows each replica as a single agent.
+  const sets = await list(state.clusterWide ? "/sets" : scoped("/sets")).catch(() => []);
   if (!state.token) return;
+  state.sets = sets;
   for (const [kind, answer] of Object.entries({ boxes, policies, reports })) {
     state[kind] = answer instanceof Error ? [] : answer;
     state.errors[kind] = answer instanceof Error && answer.message !== "unauthorized" ? answer.message : "";
@@ -373,6 +388,35 @@ function agentCard(box) {
     canLine(rulesOn(box).items));
 }
 
+function setLevel(set) {
+  const levels = replicasOf(set).map((box) => statusOf(box).level);
+  if (levels.includes("bad")) return "bad";
+  return levels.includes("warn") || (set.status && set.status.readyReplicas || 0) < wanted(set) ? "warn" : "ok";
+}
+
+const readyWord = (set) => el("span", { class: "status " + (setLevel(set) === "ok" ? "ok" : "warn") },
+  ((set.status && set.status.readyReplicas) || 0) + " of " + wanted(set) + " replicas ready");
+
+function setLine(set) {
+  const replicas = replicasOf(set);
+  const worst = replicas.find((box) => statusOf(box).level === "bad") || replicas.find((box) => statusOf(box).level === "warn");
+  if (worst) return worst.metadata.name + ": " + statusOf(worst).line;
+  const ready = condition(set, "Ready");
+  if (ready && ready.status !== "True" && ready.message) return ready.message;
+  return replicas.length < wanted(set) ? "The operator starts one replica at a time." : "Each replica runs the policy it should.";
+}
+
+function setCard(set) {
+  const replicas = replicasOf(set);
+  const like = replicas[0] || { metadata: set.metadata, spec: set.spec.template };
+  return el("button", { type: "button", class: "card agent " + setLevel(set), onclick: () => go("agents", setKey(set)) },
+    el("span", { class: "head" }, el("span", { class: "name" }, set.metadata.name),
+      el("span", { class: "tag" }, wanted(set) + (wanted(set) === 1 ? " replica" : " replicas")), el("span", { class: "grow" }), readyWord(set)),
+    el("span", { class: "line" }, setLine(set)),
+    el("span", { class: "squares" }, replicas.map((box, index) => el("i", { class: statusOf(box).level, title: box.metadata.name }, index))),
+    stackOf(like));
+}
+
 function emptyAgents() {
   return el("div", { class: "empty" },
     el("h2", {}, "No agent runs here yet"),
@@ -393,12 +437,14 @@ function agentsPage() {
     type: "button", class: "pill " + tone, "aria-pressed": state.filter === id ? "true" : "false",
     onclick: () => { state.filter = id; draw(true); },
   }, el("b", {}, lists[id].length), label);
-  const namespaces = [...new Set(list.map((box) => box.metadata.namespace))].sort();
+  const sets = state.sets.filter((set) => (!state.clusterWide || state.all || set.metadata.namespace === state.namespace)
+    && (state.filter === "all" || replicasOf(set).some((box) => list.includes(box))));
+  const namespaces = [...new Set([...list, ...sets].map((item) => item.metadata.namespace))].sort();
   return [
     el("div", { class: "bar" }, el("h2", {}, "Agents"), el("span", { class: "grow" }), namespaceControl(),
       el("button", { type: "button", class: "primary", onclick: newBox }, "New agent")),
     errorLine("boxes", "policies", "reports"),
-    !all.length && !state.errors.boxes ? emptyAgents() : [
+    !all.length && !sets.length && !state.errors.boxes ? emptyAgents() : [
       el("div", { class: "pills" },
         pill("all", "", all.length === 1 ? "agent" : "agents"),
         pill("attention", lists.attention.length ? "bad" : "ok", lists.attention.length === 1 ? "needs attention" : "need attention"),
@@ -413,7 +459,8 @@ function agentsPage() {
           el("div", { class: "group-head" }, el("b", {}, namespace),
             el("span", { class: "muted" }, boxes.length + (boxes.length === 1 ? " agent" : " agents"),
               guards.map((guard) => " \u00b7 guard " + guard.metadata.name))),
-          el("div", { class: "cards" }, boxes.map(agentCard)));
+          el("div", { class: "cards" }, sets.filter((set) => set.metadata.namespace === namespace).map(setCard),
+            boxes.filter((box) => !setOf(box)).map(agentCard)));
       }),
     ],
   ];
@@ -565,16 +612,88 @@ function underTheHood(box) {
     el("pre", { id: "output" }, state.output.key === key ? state.output.text : "")));
 }
 
+function replicasControl(set) {
+  const key = setKey(set);
+  if (state.replicas.key !== key) state.replicas = { key, value: wanted(set) };
+  const change = (by) => {
+    state.replicas.value = Math.min(MAX_REPLICAS, Math.max(1, state.replicas.value + by));
+    draw(true);
+  };
+  const changed = state.replicas.value !== wanted(set);
+  return el("div", { class: "check" },
+    el("div", { class: "title" }, "Replicas"),
+    el("div", { class: "stepper" },
+      el("button", { type: "button", "aria-label": "One replica less", onclick: () => change(-1) }, "\u2212"),
+      el("b", {}, state.replicas.value),
+      el("button", { type: "button", "aria-label": "One replica more", onclick: () => change(1) }, "+"),
+      el("button", {
+        type: "button", class: "primary", disabled: changed ? null : "",
+        onclick: () => act(async () => {
+          await api("PATCH", setPath(set), JSON.stringify({ spec: { replicas: state.replicas.value } }));
+          state.replicas.key = "";
+        }),
+      }, "Save")),
+    el("div", { class: "detail" }, changed ? "Not saved: now " + wanted(set) + "." : "A lower number removes the highest replica first."));
+}
+
+function setPage(set) {
+  const replicas = replicasOf(set);
+  const template = set.spec.template;
+  const ports = (template.ports || []).map((port) => set.metadata.name + "." + set.metadata.namespace + ":" + port.port);
+  const policies = ownPolicies({ spec: template });
+  return [
+    el("p", { class: "crumb" }, el("button", { type: "button", class: "link", onclick: () => go("agents") }, "Agents"),
+      " / " + set.metadata.namespace + " / ", el("b", {}, set.metadata.name)),
+    el("div", { class: "hero" },
+      el("div", {}, el("h2", {}, set.metadata.name, " ", readyWord(set)), el("p", { class: "verdict" }, setLine(set))),
+      el("span", { class: "grow" }),
+      el("button", { type: "button", onclick: () => openEditor("sets", set.metadata.name, setPath(set)) }, "Edit YAML"),
+      el("button", {
+        type: "button", class: "danger",
+        onclick: async () => {
+          if (!confirm("Delete the agent " + set.metadata.name + " and its " + replicas.length + " replicas?")) return;
+          await act(() => api("DELETE", setPath(set)));
+          go("agents");
+        },
+      }, "Delete")),
+    el("div", { class: "health" },
+      replicasControl(set),
+      el("div", { class: "check" }, el("div", { class: "title" }, "One address"),
+        el("div", { class: "detail" }, ports.length
+          ? [el("code", {}, ports.join(", ")), el("br"), "A caller stays with the same replica."]
+          : "No port, so the replicas have no address. Add a port in the YAML.")),
+      el("div", { class: "check" }, el("div", { class: "title" }, "Settings of each replica"),
+        el("div", { class: "detail" }, template.image, el("br"),
+          policies.length ? "Policy " + policies.join(", ") : "No policy: the replicas can do nothing", el("br"),
+          "A change reaches one replica at a time."))),
+    el("h3", {}, "Replicas"),
+    replicas.length ? el("table", {},
+      el("thead", {}, el("tr", {}, ["Replica", "Status", "", "Started"].map((title) => el("th", {}, title)))),
+      el("tbody", {}, replicas.map((box) => {
+        const status = statusOf(box);
+        return el("tr", {},
+          el("td", {}, el("button", { type: "button", class: "link", onclick: () => go("agents", boxKey(box)) }, box.metadata.name)),
+          el("td", {}, statusWord(status)), el("td", { class: "muted" }, status.line),
+          el("td", { class: "muted" }, age(box.metadata.creationTimestamp) + " ago"));
+      }))) : el("p", { class: "muted" }, "No replica runs yet. The operator starts one at a time."),
+  ];
+}
+
 function agentPage(box) {
   const status = statusOf(box);
+  const set = setOf(box);
   const changes = draftOf("boxes/" + boxKey(box));
   const [rules, bar] = agentRules(box);
   return [
     el("p", { class: "crumb" }, el("button", { type: "button", class: "link", onclick: () => go("agents") }, "Agents"),
-      " / " + box.metadata.namespace + " / ", el("b", {}, box.metadata.name)),
+      " / " + box.metadata.namespace + " / ",
+      set && [el("button", { type: "button", class: "link", onclick: () => go("agents", setKey(set)) }, set.metadata.name), " / "],
+      el("b", {}, box.metadata.name)),
     el("div", { class: "hero" },
       el("div", {}, el("h2", {}, box.metadata.name, " ", statusWord(status)), el("p", { class: "verdict" }, status.line)),
-      el("span", { class: "grow" }), actions("boxes", box)),
+      el("span", { class: "grow" }),
+      // The operator writes a replica again from the settings of its agent, so it has no actions of its own.
+      set ? el("button", { type: "button", onclick: () => go("agents", setKey(set)) }, "Replica of " + set.metadata.name) : actions("boxes", box)),
     el("div", { class: "health" }, checksOf(box).map(([level, title, detail]) => el("div", { class: "check " + level },
       el("div", { class: "title" }, el("i", {}, MARKS[level]), title), el("div", { class: "detail" }, detail)))),
     el("h3", {}, "Rules on this agent"), rules,
@@ -678,6 +797,8 @@ function page() {
   if (!state.loaded) return el("p", { class: "muted" }, "Loading\u2026");
   if (state.tab === "agents") {
     if (!state.item) return agentsPage();
+    const set = state.sets.find((item) => setKey(item) === state.item);
+    if (set) return setPage(set);
     const box = state.boxes.find((item) => boxKey(item) === state.item);
     return box ? agentPage(box) : gone("agent", "agents");
   }
@@ -692,7 +813,7 @@ function draw(force) {
   const view = $("view");
   const active = document.activeElement;
   if (!force && active && view.contains(active) && ["INPUT", "SELECT", "TEXTAREA"].includes(active.tagName)) return;
-  const drawn = JSON.stringify([state.tab, state.item, state.namespace, state.all, state.boxes, state.policies, state.reports,
+  const drawn = JSON.stringify([state.tab, state.item, state.namespace, state.all, state.boxes, state.sets, state.policies, state.reports,
     state.errors, Math.floor(Date.now() / 60000)]);
   if (!force && drawn === state.drawn) return;
   state.drawn = drawn;
