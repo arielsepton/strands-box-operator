@@ -22,7 +22,7 @@ The operator runs each agent in a [Strands Box](https://github.com/strands-agent
 file, joined from its own policies and the guards of its namespace. When you change a policy, the agent gets
 the new rules without a restart.
 
-<p align="center"><img src="docs/policy-change.gif" width="820" alt="A running agent reaches two sites. A guard is applied, and the agent's next request to example.com is blocked, with no restart."></p>
+<p align="center"><img src="docs/policy-change.gif" width="820" alt="A running agent reaches two sites. You add a guard, and the agent's next request to example.com is blocked, with 0 restarts. You delete the guard, and the next request gets through again."></p>
 
 ## What you get
 
