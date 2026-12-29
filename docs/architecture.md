@@ -608,7 +608,8 @@ sandbox: that is proven when the pod becomes ready, which needs a real Box start
   because Box refuses the control grant for it. A test pod is always a
   plain pod, also in the `sandbox` workload mode.
 - A size limit or a rotation of the box's records file. It grows with each decision.
-- A conversion path from the first design of this operator (group `box.strandsagents.com`).
+- A conversion path from the first design of this operator (group `strands.example.com`).
+  [docs/upgrade.md](upgrade.md) has the steps to move the objects by hand.
 - For a `BoxSet`: automatic scale by load, a pool of warm agents, a page in the console, a
   Service for a single Box, and a choice of how many agents change at one time.
 
